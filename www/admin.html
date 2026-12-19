@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng Quản Trị Hệ Thống & CSDL - Web Server</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .admin-db-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+        .admin-db-table th, .admin-db-table td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .admin-db-table th {
+            background: #f1f5f9;
+            color: #334155;
+            font-weight: 600;
+        }
+        .admin-db-table tr:hover {
+            background: #f8fafc;
+        }
+    </style>
+</head>
+<body>
+    <!-- THANH ĐIỀU HƯỚNG CHÍNH -->
+    <nav class="top-navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-brand">
+                <svg viewBox="0 0 24 24">
+                    <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+                    <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+                    <line x1="6" y1="6" x2="6.01" y2="6"></line>
+                    <line x1="6" y1="18" x2="6.01" y2="18"></line>
+                </svg>
+                <span>MÁY CHỦ HTTP/1.1</span>
+                <span class="brand-badge">TCP SOCKET</span>
+            </a>
+            <div class="nav-menu">
+                <a href="/">Bảng điều khiển</a>
+                <a href="/chat.html">Phòng Chat Mạng</a>
+                <a href="/files.html">Quản lý tệp tin</a>
+                <a href="/admin.html" class="active">Khu vực quản trị</a>
+                <a href="/about.html">Kiến trúc hệ thống</a>
+                <button id="btnLogout" class="btn btn-sm btn-danger" style="margin-left: 10px;">Đăng xuất</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- BANNER TRANG -->
+        <div class="page-banner">
+            <div class="banner-title">
+                <h1>Bảng Quản Trị Hệ Thống & Cơ Sở Dữ Liệu</h1>
+                <p>Quản lý tài nguyên, kiểm soát phiên người dùng, và giám sát các bảng CSDL lưu trữ</p>
+            </div>
+            <div class="server-live-pill">
+                <span class="live-dot"></span>
+                <span>Phiên đăng nhập hợp lệ</span>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <!-- Thẻ 1: Thông tin phiên đăng nhập -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">1. Thông Tin Phiên Làm Việc</h2>
+                </div>
+                <table class="info-table">
+                    <tr>
+                        <td class="label">Tài khoản xác thực:</td>
+                        <td class="val" id="currentUser">Đang tải...</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Phân quyền (Role):</td>
+                        <td class="val" id="userRoleBadge"><span class="badge badge-post">Đang kiểm tra...</span></td>
+                    </tr>
+                    <tr>
+                        <td class="label">Cơ chế xác thực:</td>
+                        <td class="val">Cookie: <code>session_id</code> (302 Redirect khi thiếu)</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Cơ sở dữ liệu:</td>
+                        <td class="val" id="dbEngineBadge" style="font-weight: 600;">Đang kiểm tra...</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Tổng số bản ghi:</td>
+                        <td class="val" id="totalDbStats">Đang tải...</td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- Thẻ 2: Thông số hoạt động của máy chủ -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">2. Thông Số Luồng & Tiến Trình</h2>
+                </div>
+                <table class="info-table">
+                    <tr>
+                        <td class="label">Số luồng JVM hoạt động:</td>
+                        <td class="val" id="threadCount">Đang kiểm tra...</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Số phiên (Session) đang lưu:</td>
+                        <td class="val" id="sessionCount">Đang kiểm tra...</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Giờ hệ thống máy chủ:</td>
+                        <td class="val" id="srvTime">Đang kiểm tra...</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Mô hình kiến trúc:</td>
+                        <td class="val">Client - Server (Socket TCP Đa Luồng)</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- THẺ TRAFFIC ANALYSIS DASHBOARD (THEO MẪU MOCKUP ẢNH 3 & ẢNH 1) -->
+        <div class="dark-analytics-card" id="analyticsDashboardCard">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #334155; padding-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+                <div>
+                    <h2 style="font-size: 16px; font-weight: 700; letter-spacing: 0.3px; display: flex; align-items: center; gap: 8px;">
+                        <span style="color: #38bdf8;">📊 GIÁM SÁT LƯU LƯỢNG MẠNG & TRAFFIC ANALYSIS</span>
+                    </h2>
+                    <p style="font-size: 12.5px; color: #94a3b8; margin-top: 2px;">Phân tích thời gian thực các gói tin HTTP Request tới Server Socket</p>
+                </div>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <span style="display: inline-flex; align-items: center; gap: 6px; background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.3); padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;">
+                        <span class="live-dot" style="background: #22c55e;"></span> LIVE MONITORING
+                    </span>
+                    <button class="btn btn-sm" onclick="loadAnalyticsDashboard()" style="background: #1e293b; color: #f8fafc; border-color: #475569;">Cập Nhật</button>
+                </div>
+            </div>
+
+            <!-- Hàng 4 thẻ số liệu thống kê -->
+            <div class="analytics-metrics-row">
+                <div class="dark-metric-box">
+                    <div class="dark-metric-label">Tổng Số HTTP Requests</div>
+                    <div class="dark-metric-val" id="statTotalReq">0</div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Tất cả phương thức GET/POST/PUT/DEL</div>
+                </div>
+                <div class="dark-metric-box">
+                    <div class="dark-metric-label">Số Client IP Duy Nhất</div>
+                    <div class="dark-metric-val" id="statUniqueIps" style="color: #4ade80;">0</div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Thiết bị trong mạng LAN kết nối</div>
+                </div>
+                <div class="dark-metric-box">
+                    <div class="dark-metric-label">Độ Trễ Xử Lý Trung Bình</div>
+                    <div class="dark-metric-val" id="statAvgLatency" style="color: #facc15;">0 ms</div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Thời gian phản hồi Socket</div>
+                </div>
+                <div class="dark-metric-box">
+                    <div class="dark-metric-label">Phiên Hoạt Động (Sessions)</div>
+                    <div class="dark-metric-val" id="statActiveSessions" style="color: #c084fc;">0</div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Tài khoản đang đăng nhập hợp lệ</div>
+                </div>
+            </div>
+
+            <!-- Biểu đồ cột Histogram: Requests Over Time -->
+            <div class="histogram-chart-container">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <div style="font-size: 13px; font-weight: 700; color: #f1f5f9;">Tần Suất Request Theo Mốc Thời Gian (Requests Over Time)</div>
+                    <div style="display: flex; gap: 12px; font-size: 11.5px;">
+                        <span style="display: flex; align-items: center; gap: 4px; color: #4ade80;"><span style="width: 10px; height: 10px; background: #22c55e; border-radius: 2px;"></span> 2xx Success</span>
+                        <span style="display: flex; align-items: center; gap: 4px; color: #fb923c;"><span style="width: 10px; height: 10px; background: #f97316; border-radius: 2px;"></span> 4xx Client Err</span>
+                        <span style="display: flex; align-items: center; gap: 4px; color: #f87171;"><span style="width: 10px; height: 10px; background: #ef4444; border-radius: 2px;"></span> 5xx Server Err</span>
+                    </div>
+                </div>
+                <div class="histogram-bars-wrapper" id="histogramBarsWrapper">
+                    <div style="color: #94a3b8; font-size: 12px; margin: auto;">Đang tải biểu đồ lưu lượng...</div>
+                </div>
+            </div>
+
+            <!-- Tỷ lệ phân bố Status Codes & Methods -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
+                <div class="dark-metric-box">
+                    <div class="dark-metric-label" style="margin-bottom: 10px;">Phân Bố Mã Trạng Thái (HTTP Status Codes)</div>
+                    <div style="display: flex; flex-direction: column; gap: 8px;" id="statusBarsContainer">
+                        <div>
+                            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:2px;">
+                                <span style="color:#4ade80;">2xx Thành công (Success)</span>
+                                <strong id="lblC2xx">0 (0%)</strong>
+                            </div>
+                            <div style="background:#334155; border-radius:4px; height:6px; overflow:hidden;">
+                                <div id="barC2xx" style="background:#22c55e; height:100%; width:0%;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:2px;">
+                                <span style="color:#60a5fa;">3xx Chuyển hướng (Redirect)</span>
+                                <strong id="lblC3xx">0 (0%)</strong>
+                            </div>
+                            <div style="background:#334155; border-radius:4px; height:6px; overflow:hidden;">
+                                <div id="barC3xx" style="background:#3b82f6; height:100%; width:0%;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:2px;">
+                                <span style="color:#fb923c;">4xx Lỗi máy khách (Client Error)</span>
+                                <strong id="lblC4xx">0 (0%)</strong>
+                            </div>
+                            <div style="background:#334155; border-radius:4px; height:6px; overflow:hidden;">
+                                <div id="barC4xx" style="background:#f97316; height:100%; width:0%;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:2px;">
+                                <span style="color:#f87171;">5xx Lỗi máy chủ (Server Error)</span>
+                                <strong id="lblC5xx">0 (0%)</strong>
+                            </div>
+                            <div style="background:#334155; border-radius:4px; height:6px; overflow:hidden;">
+                                <div id="barC5xx" style="background:#ef4444; height:100%; width:0%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dark-metric-box">
+                    <div class="dark-metric-label" style="margin-bottom: 10px;">Phương Thức HTTP (HTTP Methods Distribution)</div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px;" id="methodsTagsContainer">
+                        <span class="badge badge-get" style="font-size:12px; padding:6px 10px;" id="tagGet">GET: 0</span>
+                        <span class="badge badge-post" style="font-size:12px; padding:6px 10px;" id="tagPost">POST: 0</span>
+                        <span class="badge badge-put" style="font-size:12px; padding:6px 10px;" id="tagPut">PUT: 0</span>
+                        <span class="badge badge-del" style="font-size:12px; padding:6px 10px;" id="tagDel">DELETE: 0</span>
+                        <span class="badge badge-head" style="font-size:12px; padding:6px 10px;" id="tagHead">HEAD: 0</span>
+                    </div>
+                    <div style="margin-top: 14px;">
+                        <div class="dark-metric-label" style="margin-bottom: 6px;">Top Client IPs Truy Cập Nhiều Nhất:</div>
+                        <div id="topIpsList" style="font-size: 12px; color: #cbd5e1; display: flex; flex-direction: column; gap: 4px;">
+                            <span>Đang nạp danh sách IP...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Thẻ 3: Quản lý Cơ Sở Dữ Liệu -->
+        <div class="card" style="margin-top: 20px;">
+            <div class="card-header">
+                <h2 class="card-title">3. Quản Lý Tài Khoản Trong Cơ Sở Dữ Liệu (Bảng users)</h2>
+                <button class="btn btn-sm" onclick="loadUsersTable()">Làm Mới</button>
+            </div>
+            <div style="overflow-x: auto;">
+                <table class="admin-db-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Tên Đăng Nhập</th>
+                            <th>Mật Khẩu (Password)</th>
+                            <th>Họ và Tên</th>
+                            <th>Vai Trò (Role)</th>
+                            <th>Ngày Khởi Tạo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody">
+                        <tr><td colspan="6" style="text-align: center;">Đang nạp dữ liệu...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Thẻ 4: Nhật Ký Truy Cập Hệ Thống (THEO MẪU MOCKUP ẢNH 1) -->
+        <div class="card" style="margin-top: 20px;">
+            <div class="card-header">
+                <h2 class="card-title">4. Nhật Ký Lịch Sử Truy Cập (Bảng access_logs)</h2>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-sm" onclick="loadLogsTable()">Làm Mới Bảng</button>
+                </div>
+            </div>
+
+            <!-- THANH BỘ LỌC TÌM KIẾM NHẬT KÝ (THEO MẪU ẢNH 1) -->
+            <div class="search-filter-bar">
+                <div class="search-input-wrapper">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="text" id="logFilterIp" placeholder="Nhập Client IP (vd: 127.0.0.1, 192.168...)" oninput="filterLogsTable()">
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <label for="logFilterStatus" style="font-size: 12.5px; font-weight: 600; white-space: nowrap;">Mã HTTP Status:</label>
+                    <select id="logFilterStatus" style="width: 140px; padding: 7px 10px;" onchange="filterLogsTable()">
+                        <option value="">Tất cả Status</option>
+                        <option value="200">200 OK</option>
+                        <option value="201">201 Created</option>
+                        <option value="302">302 Found</option>
+                        <option value="400">400 Bad Request</option>
+                        <option value="401">401 Unauthorized</option>
+                        <option value="403">403 Forbidden</option>
+                        <option value="404">404 Not Found</option>
+                        <option value="405">405 Method Not Allowed</option>
+                        <option value="500">500 Server Error</option>
+                    </select>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <label for="logFilterMethod" style="font-size: 12.5px; font-weight: 600; white-space: nowrap;">Phương thức:</label>
+                    <select id="logFilterMethod" style="width: 120px; padding: 7px 10px;" onchange="filterLogsTable()">
+                        <option value="">Tất cả Method</option>
+                        <option value="GET">GET</option>
+                        <option value="POST">POST</option>
+                        <option value="PUT">PUT</option>
+                        <option value="DELETE">DELETE</option>
+                        <option value="HEAD">HEAD</option>
+                    </select>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" onclick="filterLogsTable()">Tìm Kiếm (Query)</button>
+                <button type="button" class="btn btn-sm" onclick="resetLogFilters()">Đặt Lại</button>
+            </div>
+
+            <div style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 8px;">
+                Hiển thị: <strong id="logRecordCount" style="color: var(--text-primary);">0</strong> bản ghi nhật ký phù hợp
+            </div>
+
+            <div style="overflow-x: auto; max-height: 420px;">
+                <table class="admin-db-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Địa Chỉ Client</th>
+                            <th>Method</th>
+                            <th>Đường Dẫn Yêu Cầu (Path)</th>
+                            <th>HTTP Status</th>
+                            <th>Thời Gian Xử Lý</th>
+                            <th>Thời Điểm Truy Cập</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsTableBody">
+                        <tr><td colspan="7" style="text-align: center;">Đang nạp dữ liệu nhật ký...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Thẻ 5: Tác vụ quản trị -->
+        <div class="card" style="margin-top: 20px;">
+            <div class="card-header">
+                <h2 class="card-title">5. Tác Vụ Quản Trị Hệ Thống</h2>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <a href="/chat.html" class="btn btn-primary" style="text-decoration:none;">Vào Phòng Chat Mạng</a>
+                <a href="/files.html" class="btn" style="text-decoration:none; background:#f1f5f9; border:1px solid #cbd5e1; color:#334155;">Kho Tệp Tin (Uploads)</a>
+                <button onclick="refreshStats()">Cập nhật thông số</button>
+                <button onclick="testLogout()" class="btn-danger">Hủy phiên & Đăng xuất</button>
+            </div>
+        </div>
+
+        <footer>
+            <p>Báo Cáo Đồ Án Lập Trình Mạng • Xây Dựng Máy Chủ Web Giao Thức HTTP & CSDL Nhúng</p>
+        </footer>
+    </div>
+
+    <script>
+        async function refreshStats() {
+            try {
+                const res = await fetch("/api/info");
+                const data = await res.json();
+                document.getElementById("threadCount").textContent = data.activeThreads + " luồng";
+                document.getElementById("sessionCount").textContent = data.activeSessions + " phiên";
+
+                if (data.dbEngine) {
+                    const dbBadge = document.getElementById("dbEngineBadge");
+                    if (data.isMySql) {
+                        dbBadge.innerHTML = `<span style="color:#15803d; background:#dcfce7; padding:2px 8px; border-radius:4px; border:1px solid #86efac;">● ${data.dbEngine}</span>`;
+                    } else {
+                        dbBadge.innerHTML = `<span style="color:#b45309; background:#fef3c7; padding:2px 8px; border-radius:4px; border:1px solid #fde68a;">○ ${data.dbEngine}</span>`;
+                    }
+                }
+
+                if (data.database) {
+                    document.getElementById("totalDbStats").textContent = 
+                        data.database.contactsCount + " liên hệ, " +
+                        data.database.messagesCount + " tin nhắn, " +
+                        data.database.usersCount + " tài khoản";
+                }
+
+                const resTime = await fetch("/api/time");
+                const dataTime = await resTime.json();
+                document.getElementById("srvTime").textContent = dataTime.serverTime;
+            } catch (err) {
+                console.error("Lỗi cập nhật:", err);
+            }
+        }
+
+        async function loadUsersTable() {
+            const tbody = document.getElementById("usersTableBody");
+            try {
+                const res = await fetch("/api/users?t=" + Date.now());
+                if (!res.ok) return;
+                const list = await res.json();
+                let html = '';
+                list.forEach(u => {
+                    html += `
+                        <tr>
+                            <td><strong>${u.id}</strong></td>
+                            <td><code>${escapeHtml(u.username)}</code></td>
+                            <td><code style="color: #b91c1c; font-weight: bold; background: #fee2e2; padding: 2px 7px; border-radius: 4px;">${escapeHtml(u.password || '')}</code></td>
+                            <td>${escapeHtml(u.fullName)}</td>
+                            <td><span class="badge ${u.role === 'Admin' ? 'badge-post' : 'badge-get'}">${escapeHtml(u.role)}</span></td>
+                            <td>${u.createdAt}</td>
+                        </tr>
+                    `;
+                });
+                tbody.innerHTML = html;
+            } catch (err) {
+                tbody.innerHTML = '<tr><td colspan="5" style="color:red; text-align:center;">Lỗi nạp users: ' + err.message + '</td></tr>';
+            }
+        }
+
+        let rawLogs = [];
+
+        async function loadAnalyticsDashboard() {
+            try {
+                const res = await fetch("/api/analytics?t=" + Date.now());
+                if (!res.ok) return;
+                const d = await res.json();
+
+                // 1. Thẻ số liệu
+                document.getElementById("statTotalReq").textContent = (d.totalRequests || 0).toLocaleString();
+                document.getElementById("statUniqueIps").textContent = d.uniqueIps || 0;
+                document.getElementById("statAvgLatency").textContent = (d.avgDurationMs || 0) + " ms";
+                document.getElementById("statActiveSessions").textContent = d.activeSessions || 0;
+
+                // 2. Status Breakdown
+                const tot = d.totalRequests || 1;
+                const sb = d.statusBreakdown || { "2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0 };
+                const p2 = Math.round((sb["2xx"] / tot) * 100);
+                const p3 = Math.round((sb["3xx"] / tot) * 100);
+                const p4 = Math.round((sb["4xx"] / tot) * 100);
+                const p5 = Math.round((sb["5xx"] / tot) * 100);
+
+                document.getElementById("lblC2xx").textContent = `${sb["2xx"] || 0} (${p2}%)`;
+                document.getElementById("barC2xx").style.width = p2 + "%";
+                document.getElementById("lblC3xx").textContent = `${sb["3xx"] || 0} (${p3}%)`;
+                document.getElementById("barC3xx").style.width = p3 + "%";
+                document.getElementById("lblC4xx").textContent = `${sb["4xx"] || 0} (${p4}%)`;
+                document.getElementById("barC4xx").style.width = p4 + "%";
+                document.getElementById("lblC5xx").textContent = `${sb["5xx"] || 0} (${p5}%)`;
+                document.getElementById("barC5xx").style.width = p5 + "%";
+
+                // 3. Methods Breakdown
+                const mb = d.methodBreakdown || {};
+                document.getElementById("tagGet").textContent = "GET: " + (mb["GET"] || 0);
+                document.getElementById("tagPost").textContent = "POST: " + (mb["POST"] || 0);
+                document.getElementById("tagPut").textContent = "PUT: " + (mb["PUT"] || 0);
+                document.getElementById("tagDel").textContent = "DELETE: " + (mb["DELETE"] || 0);
+                document.getElementById("tagHead").textContent = "HEAD: " + (mb["HEAD"] || 0);
+
+                // 4. Top IPs
+                const topList = document.getElementById("topIpsList");
+                if (d.topIps && d.topIps.length > 0) {
+                    topList.innerHTML = d.topIps.map(ip => `
+                        <div style="display:flex; justify-content:space-between; background:#0f172a; padding:4px 8px; border-radius:4px; border:1px solid #334155;">
+                            <span><code>${escapeHtml(ip.ip)}</code></span>
+                            <span style="color:#38bdf8; font-weight:bold;">${ip.count} reqs</span>
+                        </div>
+                    `).join('');
+                } else {
+                    topList.innerHTML = '<span style="color:#64748b;">Chưa có client kết nối.</span>';
+                }
+
+                // 5. Histogram Timeline Bars
+                const barsWrapper = document.getElementById("histogramBarsWrapper");
+                if (d.timeline && d.timeline.length > 0) {
+                    let maxReq = 1;
+                    d.timeline.forEach(t => { if (t.total > maxReq) maxReq = t.total; });
+
+                    barsWrapper.innerHTML = d.timeline.map(t => {
+                        const hPct = Math.max(12, Math.round((t.total / maxReq) * 100));
+                        // Phân màu cột theo tỷ lệ lỗi nếu có
+                        let barColor = '#22c55e';
+                        if (t.c5xx > 0) barColor = '#ef4444';
+                        else if (t.c4xx > 0) barColor = '#f97316';
+
+                        return `
+                            <div class="histogram-bar-col">
+                                <div class="histogram-bar" style="height:${hPct}%; background:${barColor};" data-tooltip="${t.time}: ${t.total} reqs (2xx: ${t.c2xx}, 4xx: ${t.c4xx}, 5xx: ${t.c5xx})"></div>
+                                <span class="histogram-label">${t.time}</span>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    barsWrapper.innerHTML = '<div style="color:#94a3b8; font-size:12px; margin:auto;">Chưa có đủ dữ liệu lịch sử để vẽ biểu đồ.</div>';
+                }
+            } catch (err) {
+                console.error("Lỗi nạp analytics:", err);
+            }
+        }
+
+        async function loadLogsTable() {
+            const tbody = document.getElementById("logsTableBody");
+            try {
+                const res = await fetch("/api/logs?t=" + Date.now());
+                if (!res.ok) return;
+                rawLogs = await res.json();
+                filterLogsTable();
+            } catch (err) {
+                tbody.innerHTML = '<tr><td colspan="7" style="color:red; text-align:center;">Lỗi nạp logs: ' + err.message + '</td></tr>';
+            }
+        }
+
+        function filterLogsTable() {
+            const ipFilter = (document.getElementById("logFilterIp").value || "").trim().toLowerCase();
+            const statusFilter = (document.getElementById("logFilterStatus").value || "").trim();
+            const methodFilter = (document.getElementById("logFilterMethod").value || "").trim().toUpperCase();
+
+            const filtered = rawLogs.filter(l => {
+                if (ipFilter && !(l.clientIp && l.clientIp.toLowerCase().includes(ipFilter))) return false;
+                if (statusFilter && String(l.statusCode) !== statusFilter) return false;
+                if (methodFilter && !(l.method && l.method.toUpperCase() === methodFilter)) return false;
+                return true;
+            });
+
+            document.getElementById("logRecordCount").textContent = filtered.length;
+            renderLogsTable(filtered);
+        }
+
+        function resetLogFilters() {
+            document.getElementById("logFilterIp").value = "";
+            document.getElementById("logFilterStatus").value = "";
+            document.getElementById("logFilterMethod").value = "";
+            filterLogsTable();
+        }
+
+        function renderLogsTable(logsList) {
+            const tbody = document.getElementById("logsTableBody");
+            if (!logsList || logsList.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 20px; color: var(--text-muted);">Không tìm thấy bản ghi nhật ký phù hợp với bộ lọc.</td></tr>';
+                return;
+            }
+
+            let html = '';
+            logsList.forEach((l, idx) => {
+                let badgeClass = 'badge-get';
+                let stStyle = 'background:#dcfce7; color:#15803d; border:1px solid #86efac;';
+                if (l.statusCode >= 500) {
+                    badgeClass = 'badge-del';
+                    stStyle = 'background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5;';
+                } else if (l.statusCode >= 400) {
+                    badgeClass = 'badge-del';
+                    stStyle = 'background:#ffedd5; color:#c2410c; border:1px solid #fed7aa;';
+                } else if (l.statusCode >= 300) {
+                    badgeClass = 'badge-head';
+                    stStyle = 'background:#fef3c7; color:#b45309; border:1px solid #fde68a;';
+                }
+
+                if (l.method === 'POST') badgeClass = 'badge-post';
+                else if (l.method === 'PUT') badgeClass = 'badge-put';
+                else if (l.method === 'DELETE') badgeClass = 'badge-del';
+                else if (l.method === 'HEAD') badgeClass = 'badge-head';
+
+                html += `
+                    <tr>
+                        <td><strong>${l.id || (idx + 1)}</strong></td>
+                        <td><code>${escapeHtml(l.clientIp || '127.0.0.1')}</code></td>
+                        <td><span class="badge ${badgeClass}">${escapeHtml(l.method || 'GET')}</span></td>
+                        <td><code>${escapeHtml(l.path || '/')}</code></td>
+                        <td><span style="display:inline-block; padding:2px 8px; border-radius:12px; font-weight:700; font-size:11.5px; ${stStyle}">${l.statusCode}</span></td>
+                        <td>${l.durationMs} ms</td>
+                        <td><small style="color:var(--text-muted); font-size:11.5px;">${escapeHtml(l.timestamp)}</small></td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        let currentUserRole = 'Guest';
+
+        async function checkAuth() {
+            try {
+                const res = await fetch("/api/auth-status");
+                const data = await res.json();
+                if (!data.isLoggedIn) {
+                    window.location.href = "/login.html";
+                } else {
+                    currentUserRole = data.role || 'Guest';
+                    document.getElementById("currentUser").textContent = `${data.fullName} (@${data.username})`;
+                    
+                    const badge = document.getElementById("userRoleBadge");
+                    if (currentUserRole === 'Admin') {
+                        badge.innerHTML = `<span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;padding:4px 10px;border-radius:4px;font-weight:700;">★ Admin • Quản Trị Viên Toàn Quyền</span>`;
+                        loadUsersTable();
+                        loadLogsTable();
+                        loadAnalyticsDashboard();
+                    } else if (currentUserRole === 'Member') {
+                        badge.innerHTML = `<span class="badge" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:4px 10px;border-radius:4px;font-weight:700;">● Member • Thành Viên Người Dùng</span>`;
+                        maskAnalyticsForNonAdmin("Member");
+                        showRestrictedNotice("usersTableBody", "🔒 Phân quyền: Bạn đang đăng nhập với quyền <strong>Member (Thành viên)</strong>. Chỉ tài khoản <strong>Admin</strong> mới được xem và quản trị danh sách người dùng trong CSDL!");
+                        showRestrictedNotice("logsTableBody", "🔒 Phân quyền: Nhật ký truy cập mạng Socket Access Logs của Server được bảo mật, chỉ tài khoản <strong>Admin</strong> mới có quyền giám sát!");
+                    } else {
+                        badge.innerHTML = `<span class="badge" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;padding:4px 10px;border-radius:4px;font-weight:700;">○ Guest • Khách Thử Nghiệm</span>`;
+                        maskAnalyticsForNonAdmin("Guest");
+                        showRestrictedNotice("usersTableBody", "🔒 Tài khoản Guest chỉ có quyền xem trang cá nhân cơ bản.");
+                        showRestrictedNotice("logsTableBody", "🔒 Quyền Guest không được phép xem nhật ký máy chủ.");
+                    }
+                }
+            } catch (err) {
+                window.location.href = "/login.html";
+            }
+        }
+
+        function maskAnalyticsForNonAdmin(roleName) {
+            const card = document.getElementById("analyticsDashboardCard");
+            if (card) {
+                card.innerHTML = `
+                    <div style="padding: 30px 20px; text-align: center; background: #1e293b; border-radius: 8px; border: 1px dashed #ef4444;">
+                        <div style="font-size: 32px; margin-bottom: 8px;">🔒</div>
+                        <h3 style="color: #f87171; font-size: 16px; font-weight: 700; margin-bottom: 6px;">KHU VỰC GIÁM SÁT HỆ THỐNG ĐƯỢC BẢO VỆ (403 FORBIDDEN)</h3>
+                        <p style="color: #cbd5e1; font-size: 13.5px; max-width: 600px; margin: 0 auto; line-height: 1.6;">
+                            Bạn đang đăng nhập với vai trò <strong>${roleName}</strong>. Toàn bộ thông số lưu lượng mạng, biểu đồ tần suất Histogram và phân tích HTTP Status chỉ được cấp quyền cho tài khoản <strong>Quản Trị Viên (Admin)</strong>.
+                        </p>
+                    </div>
+                `;
+            }
+        }
+
+        function showRestrictedNotice(elementId, htmlMessage) {
+            const el = document.getElementById(elementId);
+            if (el) {
+                el.innerHTML = `<tr><td colspan="7" style="padding: 16px; background: #fffbeb; color: #b45309; text-align: center; font-size: 13.5px; border-radius: 6px;">${htmlMessage}</td></tr>`;
+            }
+        }
+
+        async function testLogout() {
+            if (confirm("Xác nhận đăng xuất và hủy phiên làm việc hiện tại?")) {
+                await fetch("/api/logout", { method: "POST" });
+                window.location.href = "/login.html";
+            }
+        }
+
+        document.getElementById("btnLogout").addEventListener("click", (e) => {
+            e.preventDefault();
+            testLogout();
+        });
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
+
+        checkAuth();
+        refreshStats();
+        setInterval(refreshStats, 4000);
+        setInterval(() => {
+            if (currentUserRole === 'Admin') loadAnalyticsDashboard();
+        }, 5000);
+    </script>
+</body>
+</html>

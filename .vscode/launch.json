@@ -1,0 +1,28 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "1. Khởi động Web Server (HttpServer)",
+            "request": "launch",
+            "mainClass": "server.HttpServer",
+            "args": "8080 www",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "2. Khởi động Web Server GUI (HttpServerGui)",
+            "request": "launch",
+            "mainClass": "server.HttpServerGui",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "3. Khởi động HTTP Client (HttpClientApp)",
+            "request": "launch",
+            "mainClass": "client.HttpClientApp",
+            "args": "localhost 8080",
+            "console": "integratedTerminal"
+        }
+    ]
+}

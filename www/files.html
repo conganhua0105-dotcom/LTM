@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Tệp Tin - Web Server</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .upload-area {
+            border: 2px dashed var(--border-strong);
+            border-radius: var(--radius-lg);
+            padding: 36px 20px;
+            text-align: center;
+            background: #fafafa;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #2563eb;
+            background: #eff6ff;
+        }
+        .upload-icon {
+            width: 42px;
+            height: 42px;
+            margin: 0 auto 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #e0f2fe;
+            color: #0284c7;
+            border-radius: 50%;
+        }
+        .file-badge-ext {
+            display: inline-block;
+            padding: 2px 6px;
+            font-size: 10.5px;
+            font-weight: 700;
+            border-radius: 3px;
+            background: #e2e8f0;
+            color: #334155;
+            margin-right: 8px;
+            font-family: Consolas, monospace;
+        }
+    </style>
+</head>
+<body>
+    <!-- THANH ĐIỀU HƯỚNG CHÍNH -->
+    <nav class="top-navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-brand">
+                <svg viewBox="0 0 24 24">
+                    <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+                    <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+                    <line x1="6" y1="6" x2="6.01" y2="6"></line>
+                    <line x1="6" y1="18" x2="6.01" y2="18"></line>
+                </svg>
+                <span>MÁY CHỦ HTTP/1.1</span>
+                <span class="brand-badge">TCP SOCKET</span>
+            </a>
+            <div class="nav-menu">
+                <a href="/">Bảng điều khiển</a>
+                <a href="/chat.html">Phòng Chat Mạng</a>
+                <a href="/files.html" class="active">Quản lý tệp tin</a>
+                <a href="/admin.html">Khu vực quản trị</a>
+                <a href="/about.html">Kiến trúc hệ thống</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- BANNER TRANG -->
+        <div class="page-banner">
+            <div class="banner-title">
+                <h1>Dịch Vụ Đa Phương Tiện & Quản Lý Tệp Tin (Multimedia Services)</h1>
+                <p>Thư mục: <code>www/uploads/</code> • Hỗ trợ phát trực tiếp tài liệu <strong>PDF</strong>, âm thanh <strong>MP3/WAV</strong>, video <strong>MP4</strong> qua HTTP Streaming</p>
+            </div>
+            <button onclick="loadFileList()">Làm mới danh sách</button>
+        </div>
+
+        <!-- KHUNG TRÌNH PHÁT ĐA PHƯƠNG TIỆN TRỰC TUYẾN (MULTIMEDIA PLAYER) -->
+        <div class="card" id="mediaPlayerCard" style="margin-bottom: 20px; border-left: 4px solid #2563eb;">
+            <div class="card-header">
+                <h2 class="card-title" style="display:flex; align-items:center; gap:8px;">
+                    <svg style="width:20px;height:20px;fill:none;stroke:#2563eb;stroke-width:2" viewBox="0 0 24 24">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                    <span>Trình Phát Đa Phương Tiện Trực Tuyến (Online Multimedia Player)</span>
+                </h2>
+                <span style="font-size: 12px; color: var(--text-muted);">HTTP GET Streaming • Content-Type Auto Detection</span>
+            </div>
+            <div id="mediaPlayerContent" style="padding: 16px; background: #f8fafc; border-radius: var(--radius-md); text-align: center;">
+                <p style="color: var(--text-muted); font-size: 13.5px; margin: 0;">
+                    🎵 Bấm vào nút <strong>"▶ Nghe Audio"</strong>, <strong>"▶ Xem Video"</strong> hoặc <strong>"📄 Đọc PDF"</strong> bên dưới bảng tệp tin để phát trực tuyến từ Socket Web Server.
+                </p>
+            </div>
+        </div>
+
+        <!-- KHUNG TẢI TỆP LÊN (UPLOAD) -->
+        <div class="card" style="margin-bottom: 20px;">
+            <div class="card-header">
+                <h2 class="card-title">Tải Tệp Lên Máy Chủ (HTTP POST Binary Upload)</h2>
+            </div>
+            <div class="upload-area" id="dropzone" onclick="document.getElementById('fileInput').click()">
+                <div class="upload-icon">
+                    <svg style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2" viewBox="0 0 24 24">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                </div>
+                <strong style="color: var(--text-primary); font-size: 14px;">Bấm để chọn tệp hoặc kéo & thả tệp tin vào đây</strong>
+                <p style="color: var(--text-muted); font-size: 12.5px; margin-top: 4px;">Hỗ trợ: PDF, Tài liệu, Hình ảnh (PNG, JPG), Tệp văn bản... Tối đa 50MB</p>
+                <input type="file" id="fileInput" style="display: none;">
+            </div>
+            <div id="uploadStatus" style="font-size: 13px; margin-top: 12px; font-weight: 500; display: none;"></div>
+        </div>
+
+        <!-- BẢNG DANH SÁCH TỆP LƯU TRỮ -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">Danh Sách Tệp Hiện Có Trong Thư Mục uploads/</h2>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="width: 48%;">Tên Tệp Tin</th>
+                        <th style="width: 16%;">Dung Lượng</th>
+                        <th style="width: 20%;">Thời Gian Tải Lên</th>
+                        <th style="width: 16%; text-align: center;">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody id="fileTableBody">
+                    <tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 25px;">Đang tải danh sách tệp...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <footer>
+            <p>Báo Cáo Đồ Án Lập Trình Mạng • Xây Dựng Máy Chủ Web Giao Thức HTTP Trên Nền Tảng Socket</p>
+        </footer>
+    </div>
+
+    <script>
+        const dropzone = document.getElementById("dropzone");
+        const fileInput = document.getElementById("fileInput");
+        const uploadStatus = document.getElementById("uploadStatus");
+        const tableBody = document.getElementById("fileTableBody");
+
+        ["dragenter", "dragover"].forEach(name => {
+            dropzone.addEventListener(name, (e) => {
+                e.preventDefault();
+                dropzone.classList.add("dragover");
+            });
+        });
+        ["dragleave", "drop"].forEach(name => {
+            dropzone.addEventListener(name, (e) => {
+                e.preventDefault();
+                dropzone.classList.remove("dragover");
+            });
+        });
+        dropzone.addEventListener("drop", (e) => {
+            if (e.dataTransfer.files.length > 0) {
+                uploadFile(e.dataTransfer.files[0]);
+            }
+        });
+        fileInput.addEventListener("change", () => {
+            if (fileInput.files.length > 0) {
+                uploadFile(fileInput.files[0]);
+            }
+        });
+
+        async function uploadFile(file) {
+            uploadStatus.style.display = "block";
+            uploadStatus.style.color = "#1e40af";
+            uploadStatus.textContent = `Đang truyền dữ liệu qua Socket: ${file.name} (${formatBytes(file.size)}) ...`;
+
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const res = await fetch(`/api/upload?filename=${encodeURIComponent(file.name)}`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": file.type || "application/octet-stream",
+                        "X-Filename": encodeURIComponent(file.name)
+                    },
+                    body: arrayBuffer
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    uploadStatus.style.color = "#15803d";
+                    uploadStatus.textContent = `Tải lên thành công: ${data.fileName} (${formatBytes(data.fileSize)})!`;
+                    fileInput.value = "";
+                    loadFileList();
+                } else {
+                    const err = await res.text();
+                    uploadStatus.style.color = "#b91c1c";
+                    uploadStatus.textContent = `Lỗi máy chủ: ${err}`;
+                }
+            } catch (err) {
+                uploadStatus.style.color = "#b91c1c";
+                uploadStatus.textContent = `Lỗi kết nối Socket: ${err.message}`;
+            }
+        }
+
+        let isCurrentUserAdmin = false;
+        let currentUserRole = "Guest";
+
+        async function checkAuth() {
+            try {
+                const res = await fetch("/api/auth-status?t=" + Date.now());
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.isLoggedIn && data.role) {
+                        currentUserRole = data.role;
+                        isCurrentUserAdmin = (data.role.toLowerCase() === "admin");
+                    }
+                }
+            } catch (ignored) {}
+            await loadFileList();
+        }
+
+        async function loadFileList() {
+            try {
+                const res = await fetch("/api/files?t=" + Date.now());
+                const files = await res.json();
+
+                if (!files || files.length === 0) {
+                    tableBody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 25px;">Thư mục uploads/ hiện tại chưa có tệp tin nào.</td></tr>`;
+                    return;
+                }
+
+                tableBody.innerHTML = "";
+                files.forEach(f => {
+                    const ext = f.name.includes('.') ? f.name.split('.').pop().toUpperCase() : 'FILE';
+                    const lower = f.name.toLowerCase();
+                    
+                    let previewBtn = '';
+                    if (lower.endsWith('.mp3') || lower.endsWith('.wav')) {
+                        previewBtn = `<button onclick="playMedia('${encodeURIComponent(f.name)}', 'audio')" class="btn btn-sm" style="background:#059669; color:white; margin-right:4px;">▶ Nghe Audio</button>`;
+                    } else if (lower.endsWith('.mp4') || lower.endsWith('.webm')) {
+                        previewBtn = `<button onclick="playMedia('${encodeURIComponent(f.name)}', 'video')" class="btn btn-sm" style="background:#7c3aed; color:white; margin-right:4px;">▶ Xem Video</button>`;
+                    } else if (lower.endsWith('.pdf')) {
+                        previewBtn = `<a href="${f.url}" target="_blank" class="btn btn-sm" style="background:#dc2626; color:white; margin-right:4px;">📄 Đọc PDF</a>`;
+                    } else if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.webp')) {
+                        previewBtn = `<button onclick="playMedia('${encodeURIComponent(f.name)}', 'image')" class="btn btn-sm" style="background:#0284c7; color:white; margin-right:4px;">🖼 Xem Ảnh</button>`;
+                    }
+
+                    // Chỉ Admin mới có quyền hiển thị nút Xóa tệp tin
+                    const deleteBtn = isCurrentUserAdmin
+                        ? `<button onclick="deleteFile('${f.name}')" class="btn btn-sm btn-danger">Xóa</button>`
+                        : `<span style="font-size: 11px; color: #94a3b8; font-style: italic; padding: 2px 6px;">Chỉ Admin</span>`;
+
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td>
+                            <span class="file-badge-ext">${ext}</span>
+                            <span style="font-weight: 500; color: var(--text-primary);">${f.name}</span>
+                        </td>
+                        <td style="font-family: Consolas, monospace; font-size: 13px;">${formatBytes(f.size)}</td>
+                        <td style="color: var(--text-muted); font-size: 12.5px;">${f.updatedAt}</td>
+                        <td style="text-align: center; white-space: nowrap;">
+                            ${previewBtn}
+                            <a href="${f.url}" target="_blank" class="btn btn-sm" style="margin-right: 4px;">Tải về</a>
+                            ${deleteBtn}
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+            } catch (err) {
+                tableBody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: #b91c1c; padding: 20px;">Không thể tải danh sách: ${err.message}</td></tr>`;
+            }
+        }
+
+        function playMedia(encodedName, type) {
+            const fileName = decodeURIComponent(encodedName);
+            const url = `/uploads/${encodedName}`;
+            const container = document.getElementById("mediaPlayerContent");
+            
+            if (type === 'audio') {
+                container.innerHTML = `
+                    <div style="max-width: 600px; margin: 0 auto; text-align: left; background: white; padding: 16px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+                            <strong style="color: #059669; font-size: 14px;">🎧 Đang phát âm thanh: ${fileName}</strong>
+                            <button class="btn btn-sm" onclick="closePlayer()">Đóng</button>
+                        </div>
+                        <audio controls autoplay style="width: 100%; border-radius: 6px;">
+                            <source src="${url}">
+                            Trình duyệt không hỗ trợ thẻ audio.
+                        </audio>
+                        <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">Dữ liệu nhị phân phát trực tuyến qua HTTP Socket (MIME: audio/mpeg, audio/wav)</p>
+                    </div>
+                `;
+            } else if (type === 'video') {
+                container.innerHTML = `
+                    <div style="max-width: 720px; margin: 0 auto; text-align: left; background: white; padding: 16px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+                            <strong style="color: #7c3aed; font-size: 14px;">🎬 Đang phát video: ${fileName}</strong>
+                            <button class="btn btn-sm" onclick="closePlayer()">Đóng</button>
+                        </div>
+                        <video controls autoplay style="width: 100%; max-height: 400px; border-radius: 6px; background: black;">
+                            <source src="${url}">
+                            Trình duyệt không hỗ trợ thẻ video.
+                        </video>
+                        <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">Dữ liệu video phát trực tuyến qua HTTP Socket (MIME: video/mp4)</p>
+                    </div>
+                `;
+            } else if (type === 'image') {
+                container.innerHTML = `
+                    <div style="max-width: 600px; margin: 0 auto; text-align: center; background: white; padding: 16px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+                            <strong style="color: #0284c7; font-size: 14px;">🖼 Xem hình ảnh: ${fileName}</strong>
+                            <button class="btn btn-sm" onclick="closePlayer()">Đóng</button>
+                        </div>
+                        <img src="${url}" style="max-width: 100%; max-height: 400px; border-radius: 6px; object-fit: contain;">
+                    </div>
+                `;
+            }
+            document.getElementById("mediaPlayerCard").scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function closePlayer() {
+            document.getElementById("mediaPlayerContent").innerHTML = `
+                <p style="color: var(--text-muted); font-size: 13.5px; margin: 0;">
+                    🎵 Bấm vào nút <strong>"▶ Nghe Audio"</strong>, <strong>"▶ Xem Video"</strong> hoặc <strong>"📄 Đọc PDF"</strong> bên dưới bảng tệp tin để phát trực tuyến từ Socket Web Server.
+                </p>
+            `;
+        }
+
+        async function deleteFile(fileName) {
+            if (!isCurrentUserAdmin) {
+                alert("🔒 TỪ CHỐI TRUY CẬP (403 FORBIDDEN):\nChỉ tài khoản Quản Trị Viên (Admin) mới có quyền xóa tệp tin trên máy chủ!");
+                return;
+            }
+            if (confirm(`Xác nhận xóa tệp "${fileName}" khỏi máy chủ?`)) {
+                try {
+                    const res = await fetch(`/api/files?name=${encodeURIComponent(fileName)}`, { method: "DELETE" });
+                    if (res.ok) {
+                        alert("✅ Đã xóa tệp tin thành công!");
+                        loadFileList();
+                    } else if (res.status === 403) {
+                        alert("🔒 TỪ CHỐI TRUY CẬP (403 FORBIDDEN):\nChỉ tài khoản Quản Trị Viên (Admin) mới có quyền xóa tệp tin!");
+                    } else {
+                        const errMsg = await res.text();
+                        alert("Không thể xóa tệp: " + errMsg);
+                    }
+                } catch (err) {
+                    alert("Lỗi khi xóa tệp: " + err.message);
+                }
+            }
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return "0 Bytes";
+            const k = 1024;
+            const sizes = ["Bytes", "KB", "MB", "GB"];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+        }
+
+        checkAuth();
+    </script>
+</body>
+</html>

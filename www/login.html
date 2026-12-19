@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xác Thực Quản Trị - Web Server</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .auth-container {
+            max-width: 420px;
+            margin: 50px auto 40px;
+        }
+        .auth-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 30px 28px;
+            box-shadow: var(--shadow-card);
+        }
+        .auth-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .auth-header h2 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .auth-header p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+        .auth-hint {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 10px 14px;
+            font-size: 12.5px;
+            color: var(--text-secondary);
+            margin-bottom: 18px;
+            line-height: 1.6;
+        }
+        .error-alert {
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+            padding: 9px 12px;
+            border-radius: var(--radius);
+            font-size: 12.5px;
+            margin-bottom: 14px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- THANH ĐIỀU HƯỚNG CHÍNH -->
+    <nav class="top-navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-brand">
+                <svg viewBox="0 0 24 24">
+                    <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+                    <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+                    <line x1="6" y1="6" x2="6.01" y2="6"></line>
+                    <line x1="6" y1="18" x2="6.01" y2="18"></line>
+                </svg>
+                <span>MÁY CHỦ HTTP/1.1</span>
+                <span class="brand-badge">TCP SOCKET</span>
+            </a>
+            <div class="nav-menu">
+                <a href="/">Bảng điều khiển</a>
+                <a href="/chat.html">Phòng Chat Mạng</a>
+                <a href="/files.html">Quản lý tệp tin</a>
+                <a href="/admin.html" class="active">Khu vực quản trị</a>
+                <a href="/about.html">Kiến trúc hệ thống</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="auth-container">
+            <div class="auth-card">
+                <div class="auth-header">
+                    <h2>Xác Thực & Quản Lý Tài Khoản</h2>
+                    <p>Hệ thống phân quyền & phiên làm việc qua HTTP Cookie (RFC 6265)</p>
+                </div>
+
+                <!-- TAB SWITCHER -->
+                <div class="tab-container" style="margin-bottom: 16px;">
+                    <button type="button" class="tab-btn active" id="tabLoginBtn" onclick="switchAuthTab('login')">Đăng Nhập</button>
+                    <button type="button" class="tab-btn" id="tabRegisterBtn" onclick="switchAuthTab('register')">Đăng Ký Thành Viên</button>
+                </div>
+
+                <div id="authHint" class="auth-hint">
+                    <div style="font-weight: 600; margin-bottom: 2px;">Tài khoản kiểm thử demo:</div>
+                    • Quản trị viên: <code style="color: #1e40af; font-weight: bold;">admin</code> / <code style="color: #1e40af; font-weight: bold;">123456</code><br>
+                    • Sinh viên (Member): <code style="color: #059669; font-weight: bold;">user1</code> / <code style="color: #059669; font-weight: bold;">123</code>
+                </div>
+
+                <div id="errorBox" class="error-alert"></div>
+                <div id="successBox" class="error-alert" style="background: #ecfdf5; color: #065f46; border-color: #a7f3d0; display: none;"></div>
+
+                <!-- FORM ĐĂNG NHẬP -->
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label for="username">Tài khoản (Username):</label>
+                        <input type="text" id="username" placeholder="Nhập admin hoặc user1" required autofocus>
+                    </div>
+                    <div class="form-group">
+                        <label for="password">Mật khẩu (Password):</label>
+                        <input type="password" id="password" placeholder="Nhập 123456" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 10px; margin-top: 6px;">
+                        Xác Thực & Nhận Session Cookie
+                    </button>
+                </form>
+
+                <!-- FORM ĐĂNG KÝ -->
+                <form id="registerForm" style="display: none;">
+                    <div class="form-group">
+                        <label for="regUsername">Tên tài khoản (Username):</label>
+                        <input type="text" id="regUsername" placeholder="Ví dụ: sv_k65" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="regFullName">Họ và Tên đầy đủ:</label>
+                        <input type="text" id="regFullName" placeholder="Ví dụ: Trần Văn Bình" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="regPassword">Mật khẩu (Password):</label>
+                        <input type="password" id="regPassword" placeholder="Nhập mật khẩu (tối thiểu 3 ký tự)" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 10px; margin-top: 6px; background: #059669; border-color: #059669;">
+                        Tạo Tài Khoản Mới (POST /api/register)
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <footer>
+            <p>Báo Cáo Đồ Án Lập Trình Mạng • Xây Dựng Máy Chủ Web Giao Thức HTTP Trên Nền Tảng Socket</p>
+        </footer>
+    </div>
+
+    <script>
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        function switchAuthTab(mode) {
+            const tabLogin = document.getElementById("tabLoginBtn");
+            const tabReg = document.getElementById("tabRegisterBtn");
+            const formLogin = document.getElementById("loginForm");
+            const formReg = document.getElementById("registerForm");
+            const hint = document.getElementById("authHint");
+            const errorBox = document.getElementById("errorBox");
+            const successBox = document.getElementById("successBox");
+            errorBox.style.display = "none";
+            successBox.style.display = "none";
+
+            if (mode === 'login') {
+                tabLogin.classList.add("active");
+                tabReg.classList.remove("active");
+                formLogin.style.display = "block";
+                formReg.style.display = "none";
+                hint.style.display = "block";
+            } else {
+                tabReg.classList.add("active");
+                tabLogin.classList.remove("active");
+                formReg.style.display = "block";
+                formLogin.style.display = "none";
+                hint.style.display = "none";
+            }
+        }
+
+        // Tự động chuyển thẳng vào admin nếu phiên làm việc vẫn còn hiệu lực
+        fetch("/api/auth-status").then(r => r.json()).then(data => {
+            if (data && data.isLoggedIn) {
+                window.location.href = "/admin.html";
+            }
+        }).catch(() => {});
+
+        // Xử lý submit Đăng nhập
+        document.getElementById("loginForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const errorBox = document.getElementById("errorBox");
+            const successBox = document.getElementById("successBox");
+            errorBox.style.display = "none";
+            successBox.style.display = "none";
+
+            const user = document.getElementById("username").value.trim();
+            const pass = document.getElementById("password").value.trim();
+
+            try {
+                const res = await fetch("/api/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username: user, password: pass })
+                });
+
+                if (res.ok) {
+                    window.location.href = "/admin.html";
+                } else {
+                    let errMsg = "Sai tài khoản hoặc mật khẩu!";
+                    try {
+                        const data = await res.json();
+                        if (data && data.message) errMsg = data.message;
+                    } catch (e) {
+                        errMsg = await res.text().catch(() => "Sai tài khoản hoặc mật khẩu!");
+                    }
+                    errorBox.innerHTML = `<strong>${escapeHtml(errMsg)}</strong>`;
+                    errorBox.style.display = "block";
+                }
+            } catch (err) {
+                errorBox.textContent = "Không thể kết nối đến máy chủ: " + err.message;
+                errorBox.style.display = "block";
+            }
+        });
+
+        // Xử lý submit Đăng ký tài khoản mới (POST /api/register)
+        document.getElementById("registerForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const errorBox = document.getElementById("errorBox");
+            const successBox = document.getElementById("successBox");
+            errorBox.style.display = "none";
+            successBox.style.display = "none";
+
+            const username = document.getElementById("regUsername").value.trim();
+            const fullName = document.getElementById("regFullName").value.trim();
+            const password = document.getElementById("regPassword").value.trim();
+
+            try {
+                const res = await fetch("/api/register", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username, fullName, password })
+                });
+
+                const data = await res.json().catch(() => null);
+
+                if (res.ok) {
+                    successBox.innerHTML = `<strong>Đăng ký thành công!</strong> Bạn có thể đăng nhập ngay bằng tài khoản <code>${escapeHtml(username)}</code>.`;
+                    successBox.style.display = "block";
+                    document.getElementById("username").value = username;
+                    document.getElementById("password").value = password;
+                    setTimeout(() => switchAuthTab('login'), 1200);
+                } else {
+                    const msg = (data && data.message) ? data.message : "Đăng ký không thành công!";
+                    errorBox.innerHTML = `<strong>${escapeHtml(msg)}</strong>`;
+                    errorBox.style.display = "block";
+                }
+            } catch (err) {
+                errorBox.textContent = "Lỗi kết nối máy chủ: " + err.message;
+                errorBox.style.display = "block";
+            }
+        });
+    </script>
+</body>
+</html>

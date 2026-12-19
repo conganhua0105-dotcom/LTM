@@ -1,0 +1,33 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Biên dịch dự án (Build Java)",
+            "type": "shell",
+            "command": "javac -encoding UTF-8 -d bin src\\server\\*.java src\\client\\*.java",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": ["$javac"]
+        },
+        {
+            "label": "Khởi chạy Web Server",
+            "type": "shell",
+            "command": "java -cp bin server.HttpServer 8080 www",
+            "problemMatcher": []
+        },
+        {
+            "label": "Khởi chạy Web Server GUI",
+            "type": "shell",
+            "command": "java -cp bin server.HttpServerGui",
+            "problemMatcher": []
+        },
+        {
+            "label": "Khởi chạy HTTP Client",
+            "type": "shell",
+            "command": "java -cp bin client.HttpClientApp localhost 8080",
+            "problemMatcher": []
+        }
+    ]
+}
